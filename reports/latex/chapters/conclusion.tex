@@ -1,0 +1,8 @@
+\horschapitre{Conclusion générale et perspectives}
+Nous avons réalisé un système décisionnel qui transforme l’historique public de l’ANRT en résultats consultables. Le passage du classeur à des données organisées par trimestre et indicateur a permis de documenter les unités, de préserver les valeurs manquantes et de retenir un total cohérent pour les comparaisons. Spark SQL a produit les résultats historiques et Structured Streaming a permis de tester la progression et la reprise d’un rejeu par fichiers.
+
+Les résultats éclairent plusieurs dimensions du marché. À la fin du T3~2026, le parc dépasse 44 millions d’abonnements et conserve une progression annuelle positive. Le mobile domine en volume, la fibre dépasse l’ADSL et les évolutions relatives des opérateurs diffèrent. L’application permet de confronter ces lectures en changeant la période ou le périmètre de sélection.
+
+La régression ridge diminue l’erreur par rapport à la reconduction du dernier trimestre sur la fenêtre testée. La prévision d’environ 45{,}82 millions pour le T4~2026 reste associée à une erreur historique du même ordre que la hausse prévue. La comparaison des deux méthodes, les courbes de test et les données de reprise apportent ainsi autant à la décision que la valeur projetée elle-même.
+
+Les perspectives portent sur l’extension de l’évaluation à plusieurs fenêtres, la mesure de l’incertitude et l’enrichissement par des variables disponibles en temps utile. Sur le plan opérationnel, le test du notebook Databricks et des reprises avec des arrivées tardives donnerait un aperçu de la portabilité et de la robustesse du système au-delà de sa démonstration locale.

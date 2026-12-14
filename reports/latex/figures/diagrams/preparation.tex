@@ -1,0 +1,8 @@
+\begin{tikzpicture}[node distance=6mm]
+\node[bloc] (a) {Excel\\OpenPyXL};
+\node[bloc,right=of a] (b) {CSV large\\et dictionnaire};
+\node[bloc,right=of b] (c) {Spark\\mise en lignes};
+\node[bloc,right=of c] (d) {Dates, unités\\et contrôles};
+\node[bloc,right=of d] (e) {Tables Parquet\\et CSV par trimestre};
+\draw[flux] (a)--(b);\draw[flux] (b)--(c);\draw[flux] (c)--(d);\draw[flux] (d)--(e);
+\end{tikzpicture}

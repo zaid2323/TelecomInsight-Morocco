@@ -1,0 +1,86 @@
+\chapter{Modélisation prédictive et évaluation}
+Nous cherchons à estimer le parc national un trimestre à l’avance. Le modèle est évalué dans l’ordre des observations et comparé à la reconduction du dernier parc disponible.
+
+\section{Définition du problème de prédiction}
+La variable cible \(P_t\) est le parc Internet national en abonnements. Sa valeur numérique et connue sur les trimestres historiques définit un problème de régression supervisée. L’horizon d’un trimestre correspond à la fréquence de la série et à la durée minimale séparant deux nouvelles observations. Pour évaluer ce dispositif, nous simulons à chaque date l’usage des données connues avant le trimestre prévu.
+
+La série offre un historique de plus de vingt ans, mais chaque trimestre fournit une seule observation de la cible nationale. Une approche à l’aide d’un nombre limité de variables permet de conserver un jeu de test interprétable. Nous avons privilégié un modèle linéaire régularisé et une référence naïve. Une amélioration face à cette référence mesure l’apport du modèle au-delà de la persistance du dernier niveau observé.
+
+\section{Construction des variables et séparation chronologique}
+Nous avons construit un calendrier complet à partir de l’indice trimestriel. Les retards sont calculés sur ce calendrier, afin que les positions correspondent toujours à de véritables trimestres. Le tableau~\ref{tab:features} précise les variables implémentées. Les grandeurs historiques sont établies au plus tard à \(t-1\). À la date de prévision, l’année et le numéro du trimestre cible sont déjà connus.
+
+\begin{tabrapport}{Variables explicatives effectivement utilisées}{tab:features}{@{}lXX@{}}
+\textbf{Variable} & \textbf{Définition} & \textbf{Rôle}\\ \midrule
+Année et trimestre & Calendrier de la date cible & Localiser l’observation dans le temps.\\
+Indice & \(4a+q-1\) & Ordonner régulièrement les périodes.\\
+\texttt{lag\_1}, \texttt{lag\_2} & \(P_{t-1}\) et \(P_{t-2}\) & Représenter les niveaux récents.\\
+\texttt{lag\_4} & \(P_{t-4}\) & Retenir le parc du même trimestre de l’année précédente.\\
+Moyenne sur quatre trimestres & \(\frac14\sum_{j=1}^{4}P_{t-j}\) & Lisser les fluctuations de court terme.\\
+Croissance historique & \(100(P_{t-1}-P_{t-2})/P_{t-2}\) & Résumer la dernière variation observée.\\
+\end{tabrapport}
+
+La figure~\ref{fig:retards} illustre l’antériorité des variables. Par exemple, la prévision du T4~2026 utilise 44\,306\,000 abonnements observés au T3~2026 pour son premier retard. Elle utilise également le niveau observé au T4~2025 pour le retard quatre. La ligne calendaire du T4~2026 permet de former le vecteur de prévision à partir de cet historique, sans disposer de valeur mesurée du T4~2026 dans le classeur.
+
+\schema{retards}{Construction des variables à partir de périodes antérieures à la cible.}{fig:retards}
+
+Les quatre premiers trimestres apportent le contexte nécessaire aux variables avec retard. Nous obtenons 79 lignes admissibles. Le découpage est calendaire, comme indiqué au tableau~\ref{tab:split}. Pendant le test, chaque estimation peut utiliser les observations réelles antérieures à son trimestre. Cette procédure mesure une prévision glissante à un pas. Les coefficients restent ceux de l’apprentissage et la valeur cible du trimestre testé n’entre pas dans ses variables.
+
+\begin{tabrapport}{Découpage de l’historique et horizons}{tab:split}{@{}lXr@{}}
+\textbf{Ensemble} & \textbf{Période} & \textbf{Trimestres}\\ \midrule
+Historique initial des retards & T1 à T4 2006 & 4\\
+Apprentissage & T1 2007 à T3 2022 & 63\\
+Test chronologique & T4 2022 à T3 2026 & 16\\
+Prévision ponctuelle & T4 2026 & 1\\
+\end{tabrapport}
+
+\section{Entraînement du modèle avec Spark MLlib}
+Nous avons utilisé \texttt{VectorAssembler} afin de conserver le même ordre de variables durant l’apprentissage et l’inférence. L’estimateur \texttt{LinearRegression} apprend un terme constant et un coefficient par variable. La prédiction s’écrit \(\widehat{P}_t=\beta_0+\sum_{j=1}^{8}\beta_jx_{tj}\). La régularisation ridge pénalise la norme quadratique des coefficients. Le principe peut s’exprimer, pour des variables sur une échelle comparable, par l’objectif
+\begin{equation}
+ \min_{\beta_0,\beta}\left[
+ \frac{1}{2n}\sum_{t=1}^n(P_t-\widehat{P}_t)^2
+ +\frac{\lambda}{2}\lVert\beta\rVert_2^2\right].
+ \label{eq:ridge}
+\end{equation}
+
+Les retards décrivent des niveaux proches au fil du temps et tendent à être corrélés. L’année, le trimestre et l’indice présentent aussi une dépendance arithmétique. La pénalisation limite la sensibilité de leurs coefficients lorsqu’ils apportent de l’information redondante. Ces coefficients servent à construire une prévision et restent dépendants du jeu de variables. Nous ne leur attribuons pas de signification causale. Le tableau~\ref{tab:hyper} rapporte la configuration réellement utilisée \cite{ml}.
+
+\begin{tabrapport}{Configuration MLlib conservée dans les artefacts}{tab:hyper}{@{}l l X@{}}
+\textbf{Paramètre} & \textbf{Valeur} & \textbf{Rôle}\\ \midrule
+\texttt{regParam} & 0,1 & Intensité de la régularisation.\\
+\texttt{elasticNetParam} & 0,0 & Pénalité exclusivement quadratique.\\
+\texttt{standardization} & Vrai & Standardisation activée lors de l’ajustement.\\
+\texttt{maxIter} & 100 & Limite configurée pour l’estimateur.\\
+\texttt{labelCol} & \texttt{abonnements} & Variable cible exprimée en abonnements.\\
+\end{tabrapport}
+
+La figure~\ref{fig:pipelineml} situe l’assemblage et l’ajustement. Les sorties sont sauvegardées sous forme de modèle Spark, de prédictions Parquet et de résultats JSON. La figure~\ref{fig:entrainement} montre l’exécution des cellules qui construisent les variables et lancent l’entraînement. La relecture du modèle et le recalcul d’une prédiction enregistrée ont ensuite été vérifiés lors de l’intégration de l’application.
+
+\schema{modelisation}{Pipeline MLlib et écriture des résultats.}{fig:pipelineml}
+\illustration{\linewidth}{figures/screenshots/notebook_entrainement.png}{Construction des variables historiques et exécution de l’apprentissage dans le notebook.}{fig:entrainement}
+
+\section{Évaluation et interprétation des résultats}
+Nous comparons les deux méthodes sur les mêmes dates. Pour \(e_t=P_t-\widehat{P}_t\) et une moyenne des observations de test \(\bar P\), les mesures sont
+\begin{align}
+ \mathrm{MAE}&=\frac{1}{n}\sum_{t=1}^{n}|e_t|,\\
+ \mathrm{RMSE}&=\sqrt{\frac{1}{n}\sum_{t=1}^{n}e_t^2},\\
+ R^2&=1-\frac{\sum_{t=1}^{n}e_t^2}{\sum_{t=1}^{n}(P_t-\bar P)^2}.
+ \label{eq:r2}
+\end{align}
+La MAE indique l’écart moyen dans l’unité de la cible. La RMSE accentue le poids des grandes erreurs. Le coefficient \(R^2\) rapporte l’erreur quadratique à la dispersion des observations du test. Les résultats du tableau~\ref{tab:perf} proviennent de l’évaluateur Spark. La figure~\ref{fig:evalnb} en conserve la trace dans le notebook.
+
+\begin{tabrapport}{Performances sur les 16 trimestres du jeu de test}{tab:perf}{@{}Xrrr@{}}
+\textbf{Méthode} & \textbf{MAE (abonn.)} & \textbf{RMSE (abonn.)} & \(\boldsymbol{R^2}\)\\ \midrule
+Régression ridge MLlib & 1\,253\,079 & 1\,492\,289 & 0,645\\
+Dernier trimestre connu & 1\,334\,971 & 1\,622\,975 & 0,580\\
+\end{tabrapport}
+
+\illustration{\linewidth}{figures/screenshots/notebook_evaluation.png}{Sortie d’évaluation produite par le notebook exécuté.}{fig:evalnb}
+
+La MAE diminue de 6{,}1\,\% et la RMSE de 8{,}1\,\% pour la régression sur ce test. La figure~\ref{fig:evaluation} montre toutefois plusieurs points d’écart importants. Au T4~2025, l’erreur absolue de la régression atteint environ 3{,}09 millions d’abonnements. Ce maximum illustre la difficulté à projeter un changement rapide à partir de niveaux historiques. L’amélioration moyenne vérifiée sur une seule fenêtre ne garantit pas le même classement sur d’autres périodes.
+
+\illustration{\linewidth}{figures/charts/evaluation.png}{Valeurs observées et prévues par la régression et la référence naïve.}{fig:evaluation}
+
+La projection du T4~2026 atteint 45\,820\,058 abonnements, soit 45{,}82 millions et une hausse de 3{,}42\,\% par rapport au T3~2026. Cette hausse représente environ 1{,}51 million d’abonnements, pour une MAE d’environ 1{,}25 million sur le test. L’écart entre ces deux grandeurs reste faible au regard du parc. Nous présentons donc la valeur comme une hypothèse de planification à confronter à d’autres scénarios et aux prochaines publications.
+
+\paragraph{Conclusion partielle.}
+Le modèle régularisé apporte une amélioration mesurée face à la référence naïve. Le diagnostic des écarts et la proximité entre l’erreur moyenne et la hausse projetée justifient une restitution conjointe de la prévision et de l’évaluation.

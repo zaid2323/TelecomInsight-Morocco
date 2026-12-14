@@ -1,0 +1,28 @@
+\documentclass[a4paper,12pt]{report}
+\input{preamble}
+\begin{document}
+\pagenumbering{roman}
+\input{frontmatter/page_de_garde}
+\input{frontmatter/remerciements}
+\input{frontmatter/resume}
+\input{frontmatter/abstract}
+\begingroup\setstretch{1.02}\tableofcontents\endgroup
+\clearpage
+\phantomsection\addcontentsline{toc}{chapter}{Liste des figures}
+\listoffigures
+\clearpage
+\phantomsection\addcontentsline{toc}{chapter}{Liste des tableaux}
+\listoftables
+\input{frontmatter/abreviations}
+\clearpage\pagenumbering{arabic}
+\input{chapters/introduction}
+\input{chapters/chapitre1}
+\input{chapters/chapitre2}
+\input{chapters/chapitre3}
+\input{chapters/chapitre4}
+\input{chapters/conclusion}
+\clearpage
+\phantomsection\addcontentsline{toc}{chapter}{Bibliographie}
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

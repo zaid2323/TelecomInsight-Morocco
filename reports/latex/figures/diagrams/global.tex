@@ -1,0 +1,16 @@
+\begin{tikzpicture}[node distance=6mm and 5mm]
+\node[bloc] (source) {ANRT et portail national};
+\node[bloc,below=of source] (excel) {Classeur Excel};
+\node[bloc,below=of excel] (prep) {Extraction CSV et préparation Spark};
+\node[bloc,below left=of prep,xshift=9mm] (sql) {Historique\\Spark SQL};
+\node[bloc,below=of prep] (stream) {CSV trimestriels\\Structured Streaming};
+\node[bloc,below right=of prep,xshift=-9mm] (ml) {Série cible\\Spark MLlib};
+\node[bloc,below=of sql] (res) {Tables SQL\\Parquet};
+\node[bloc,below=of stream] (sink) {Sortie Parquet\\et checkpoint};
+\node[bloc,below=of ml] (model) {Modèle et résultats\\Parquet / JSON};
+\node[bloc,below=of sink] (ui) {Dashboard Streamlit};
+\draw[flux] (source)--(excel);\draw[flux] (excel)--(prep);
+\draw[flux] (prep)--(sql);\draw[flux] (prep)--(stream);\draw[flux] (prep)--(ml);
+\draw[flux] (sql)--(res);\draw[flux] (stream)--(sink);\draw[flux] (ml)--(model);
+\draw[flux] (res)--(ui);\draw[flux] (sink)--(ui);\draw[flux] (model)--(ui);
+\end{tikzpicture}

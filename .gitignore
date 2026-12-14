@@ -1,0 +1,11 @@
+.venv/
+.venv-wsl/
+.venv-linux/
+__pycache__/
+.ipynb_checkpoints/
+data/
+results/
+models/
+checkpoints/
+pfa_Rapport.pdf
+

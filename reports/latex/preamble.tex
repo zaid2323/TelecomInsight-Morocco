@@ -1,0 +1,50 @@
+\usepackage[T1]{fontenc}
+\usepackage[english,french]{babel}
+\IfFileExists{lmodern.sty}{\usepackage{lmodern}\usepackage{microtype}}{\usepackage[expansion=false]{microtype}}
+\usepackage[a4paper,margin=2.5cm,headheight=16pt]{geometry}
+\usepackage{setspace}
+\setstretch{1.18}
+\setlength{\parindent}{1.2em}
+\usepackage{indentfirst}
+\usepackage{xcolor}
+\definecolor{marine}{HTML}{173451}
+\definecolor{clair}{HTML}{EEF4F8}
+\usepackage{titlesec}
+\titleformat{\chapter}[display]{\normalfont\bfseries\raggedright\color{marine}}{\Large\chaptertitlename\ \thechapter}{.5ex}{\LARGE}
+\titlespacing*{\chapter}{0pt}{0pt}{2ex}
+\titleformat{\section}{\normalfont\large\bfseries\color{marine}}{\thesection}{.7em}{}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\chaptermark}[1]{\markboth{#1}{}}
+\fancyhead[L]{\small\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+\usepackage{graphicx,adjustbox,booktabs,tabularx,longtable,caption,float,amsmath,tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\captionsetup{font=small,labelfont={color=marine},skip=6pt}
+\addto\captionsfrench{\renewcommand{\figurename}{Figure}\renewcommand{\tablename}{Tableau}\renewcommand{\listfigurename}{Liste des figures}}
+\renewcommand{\topfraction}{.91}
+\renewcommand{\bottomfraction}{.8}
+\renewcommand{\textfraction}{.08}
+\renewcommand{\floatpagefraction}{.80}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{5}
+\setlength{\textfloatsep}{12pt plus 3pt minus 3pt}
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+\usepackage[colorlinks=true,allcolors=marine]{hyperref}
+\setcounter{tocdepth}{1}
+\newcommand{\horschapitre}[1]{\chapter*{#1}\markboth{#1}{}\phantomsection\addcontentsline{toc}{chapter}{#1}}
+\tikzset{bloc/.style={draw=marine,fill=clair,rounded corners=2pt,align=center,
+  minimum height=11mm,inner sep=5pt,font=\small},flux/.style={-{Latex[length=2mm]},draw=marine,semithick}}
+\newcommand{\schema}[3]{\begin{figure}[htbp]\centering
+ \begin{adjustbox}{max width=\linewidth}\input{figures/diagrams/#1}\end{adjustbox}
+ \caption{#2}\label{#3}\end{figure}}
+\newcommand{\illustration}[5][htbp]{\begin{figure}[#1]\centering
+ \includegraphics[width=#2, height=.44\textheight,keepaspectratio]{#3}
+ \caption{#4}\label{#5}\end{figure}}
+\NewDocumentEnvironment{tabrapport}{m m m +b}{\begin{table}[htbp]\centering
+ \caption{#1}\label{#2}\small\renewcommand{\arraystretch}{1.13}
+ \begin{tabularx}{\linewidth}{#3}\toprule #4\bottomrule\end{tabularx}\end{table}}{}
+\setlength{\emergencystretch}{1.5em}

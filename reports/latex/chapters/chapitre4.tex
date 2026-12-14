@@ -1,0 +1,60 @@
+\chapter{Réalisation de l’application décisionnelle}
+Nous avons conçu l’interface pour rendre les résultats consultables à plusieurs échelles et pour exposer les limites de la simulation comme de la projection. L’intégration a été validée sur le poste local sous Ubuntu WSL.
+
+\section{Conception et architecture de l’application}
+Le point d’entrée Streamlit organise trois pages. Les sous-modules lisent avec Spark les tables historiques et les fichiers issus du flux. Les filtres sur la période, les opérateurs ou les technologies sont appliqués avant la collecte des résultats destinés au navigateur. Le tracé interactif repose sur Plotly. La figure~\ref{fig:app} situe la lecture du stockage, l’interaction avec Spark et l’affichage.
+
+\schema{application}{Circulation des données entre les artefacts Spark et l’application.}{fig:app}
+
+La session Spark est conservée dans un cache de ressources. Pour les sorties historiques, les paramètres de sélection et la révision détectée des fichiers différencient les résultats mis en cache. Pour le flux, la page consulte le checkpoint et utilise le dernier lot validé pour rafraîchir la lecture. Un fragment Streamlit met à jour cette partie toutes les cinq secondes. La page Machine Learning lit les métriques enregistrées et la table de prédictions. Cette séparation rend la consultation indépendante de la durée d’un entraînement tout en conservant les résultats qui ont servi à l’évaluation \cite{streamlit}.
+
+\section{Présentation des interfaces du dashboard}
+La vue globale offre une lecture immédiate du dernier trimestre de la période choisie. Le filtre année restreint les trimestres proposés, et les deux bornes permettent d’examiner un intervalle. La figure~\ref{fig:ui-marche} montre les quatre indicateurs de synthèse et les tendances nationales.
+
+\illustration[H]{\linewidth}{figures/screenshots/marche.png}{Vue globale du marché avec filtres et indicateurs du T3 2026.}{fig:ui-marche}
+
+Une comparaison entre le T3~2026 et le T4~2025 fait passer le parc affiché de 44\,306\,000 à 41\,464\,000 abonnements en changeant la borne de fin. Les graphiques conservent la période sélectionnée. L’utilisateur peut ainsi rapprocher la dernière valeur d’une tendance longue et consulter la composition technologique au même trimestre.
+
+La page suivante distingue les opérateurs et les technologies. La figure~\ref{fig:ui-ops} montre le classement et les graphiques par opérateur. Le choix d’un sous-ensemble facilite la comparaison, et le rang renvoyé par Spark conserve son sens national.
+
+\illustration[H]{\linewidth}{figures/screenshots/concurrence.png}{Classement et évolution des opérateurs dans le dashboard.}{fig:ui-ops}
+
+Les parts utilisent le parc national comme dénominateur. Le filtrage des opérateurs permet de concentrer la lecture sur un acteur en gardant la référence nationale. L’onglet Technologies permet de suivre séparément l’ADSL, le mobile et la FTTH, et de choisir le taux de croissance trimestriel ou annuel. Ces interactions aident à examiner un changement de composition indépendamment du volume global.
+
+La page de suivi expose le dernier trimestre ingéré et les arrivées précédentes. La figure~\ref{fig:ui-stream} provient d’une simulation pendant les tests navigateur. Elle présente les fichiers traités, les lignes persistées, le nombre de micro-lots et les indicateurs disponibles sur le dernier trimestre simulé.
+
+\illustration[H]{\linewidth}{figures/screenshots/streaming.png}{Suivi du rejeu historique à l’issue de deux dépôts.}{fig:ui-stream}
+
+La sortie est calculée à partir du Parquet du flux et du checkpoint. Dans le scénario validé en navigateur, le T2~2006 s’affiche après son dépôt sans rafraîchissement manuel. La page indique l’état signalé par le consommateur et conserve les derniers résultats persistés après l’arrêt de la simulation. L’utilisateur peut ainsi rapprocher un nouvel indicateur du fichier traité.
+
+L’onglet Machine Learning associe le tableau de scores aux trajectoires observées, prévues et naïves. La figure~\ref{fig:ui-ml} permet de situer les écarts par trimestre et d’accéder à la prévision du T4~2026.
+
+\illustration[H]{\linewidth}{figures/screenshots/prevision.png}{Restitution des scores, des courbes de test et de la prévision.}{fig:ui-ml}
+
+Afficher la référence naïve à côté de la régression permet à l’utilisateur d’évaluer la portée de l’amélioration. Le nombre d’abonnements estimé et sa croissance prévue sont associés au dernier parc observé et à un rappel sur la portée de l’évaluation. Cette présentation favorise une discussion de scénarios fondée sur des erreurs mesurées.
+
+\section{Tests fonctionnels et intégration Databricks}
+Les validations ont été exécutées sur les résultats réels produits localement. Les tests de l’interface utilisent les tables Spark et le modèle sauvegardé. Le parcours Chrome a complété cette vérification par le chargement des trois pages, l’affichage en largeur réduite et l’arrivée d’un fichier pendant l’ouverture du dashboard. Le tableau~\ref{tab:testsapp} récapitule les contrôles.
+
+\begin{tabrapport}{Principaux contrôles d’intégration et résultats observés}{tab:testsapp}{@{}lXXl@{}}
+\textbf{Scénario} & \textbf{Attendu} & \textbf{Observé} & \textbf{Statut}\\ \midrule
+Préparation et SQL & Charge et sorties cohérentes & 83 trimestres et 5 tables SQL & Validé\\
+Filtres marché & KPI correspondant à la période & 44\,306\,000 au T3 2026 et 41\,464\,000 au T4 2025 & Validé\\
+Concurrence & Rang national après sélection & Inwi seul conserve le rang 1 au dernier trimestre & Validé\\
+Technologies & Sélection FTTH et croissance annuelle & L’interface applique les paramètres sans exception & Validé\\
+Résultats absents & Message explicite & Indications affichées pour SQL, flux et ML & Validé\\
+Modèle rechargé & Prédiction identique à la référence & Valeur reproduite sur une ligne du test & Validé\\
+Navigation et flux & Consultation et actualisation & Trois pages visibles, arrivée du T2 2006 & Validé\\
+\end{tabrapport}
+
+Un notebook d’adaptation reprend la préparation, Spark SQL, le rejeu et l’apprentissage. Il exploite une session Spark fournie et prévoit que les données, sorties et checkpoints résident dans un volume Unity Catalog \cite{db}. Les traitements et le notebook ont été validés localement. L’intégration Databricks reste à exécuter dans un espace disposant d’un volume et d’un environnement de calcul adaptés. Cette intégration préparée ne constitue donc pas une validation du bonus.
+
+\section{Discussion, intérêt décisionnel et limites}
+Le principal apport réside dans la possibilité de suivre le même phénomène suivant plusieurs périmètres. La croissance nationale permet de situer le marché dans le temps, le classement replace la performance d’un acteur dans ce marché et les séries technologiques décrivent une évolution de sa composition. L’utilisateur peut examiner une variation puis remonter à l’échelle où elle est mesurée. La provenance des traitements et la séparation des sorties renforcent la lisibilité de cette démarche.
+
+La fréquence trimestrielle fixe la résolution de l’analyse. Le petit nombre de dates et les valeurs manquantes sur certaines séries limitent la précision des comparaisons anciennes. Le traitement incrémental représente la publication progressive de fichiers observés. Il a été testé à faible débit dans un environnement local. L’évaluation prédictive porte sur une seule fenêtre, et la projection ponctuelle dépend de la stabilité des relations entre niveaux historiques et croissance récente.
+
+Une série plus longue ou enrichie et des fenêtres de test successives permettraient d’étudier la stabilité des performances. L’introduction de facteurs explicatifs nécessiterait de vérifier leur disponibilité à la date de l’estimation. Des intervalles de prévision renseigneraient également sur l’ampleur des variations compatibles avec les erreurs observées. Le rejeu pourrait être complété par des tests de charge, de retard de fichiers et de reprise après interruption contrôlée.
+
+\paragraph{Conclusion partielle.}
+L’application relie les indicateurs aux artefacts Spark et rend visibles les différences de périmètre, de fréquence et d’incertitude. La démonstration locale couvre les fonctionnalités attendues du système.

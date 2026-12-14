@@ -1,0 +1,59 @@
+\chapter{Contexte général et conception du système}
+Nous définissons le périmètre de l’analyse et les liens entre le classeur, les traitements et la restitution. Les choix d’architecture découlent de la fréquence de publication et des questions que l’application doit permettre d’examiner.
+
+\section{Contexte, problématique et objectifs}
+Les périodes trimestrielles offrent un compromis entre la résolution temporelle et la lisibilité des mouvements du parc. Une comparaison avec le trimestre précédent fait apparaître un changement récent. Le glissement annuel compare deux périodes de même rang dans l’année et complète cette lecture. Les deux mesures deviennent particulièrement utiles lorsque l’évolution est irrégulière.
+
+Nous avons conçu l’outil pour partir du parc national, puis préciser l’origine d’une évolution en consultant les séries par opérateur ou par accès. Un analyste peut repérer une modification des parts de marché. Un opérateur peut situer sa croissance par rapport au parc national. Pour un décideur, la prévision à un trimestre fournit un scénario de travail dont la fiabilité peut être examinée à partir d’une référence simple.
+
+\section{Présentation du jeu de données}
+Le portail national attribue le jeu \emph{Parc de l’Internet} à l’ANRT \cite{anrt}. Le périmètre retenu correspond au contenu du classeur fourni. Le tableau~\ref{tab:source} en précise la couverture, tandis que le tableau~\ref{tab:dict} présente les principales familles du dictionnaire. Le rendu du fichier source en figure~\ref{fig:classeur} montre les codes de l’en-tête et la notation des périodes.
+
+\begin{tabrapport}{Caractéristiques du jeu de données}{tab:source}{@{}lX@{}}
+Origine & ANRT, portail national des données ouvertes.\\
+Fichier & \texttt{parc\_internet.xlsx}, une feuille \texttt{Parc\_Internet}.\\
+Fréquence et période & Trimestrielle, du T1 2006 au T3 2026 inclus.\\
+Taille utile & 83 lignes, une période et 18 séries, soit 1\,494 cellules de mesure.\\
+Unités sources & Milliers pour plusieurs parcs, ratio Excel pour la pénétration, unités retenues pour la FTTH.\\
+Licence de la fiche & Open Data Commons Open Database License.\\
+\end{tabrapport}
+
+\begin{tabrapport}{Principales variables après préparation}{tab:dict}{@{}lXll@{}}
+\textbf{Code} & \textbf{Description} & \textbf{Type} & \textbf{Unité cible}\\ \midrule
+Période & Date de fin de trimestre, dérivée du libellé source & Date & Trimestre\\
+Q & Parc national Internet & Réel & Abonnements\\
+R & Taux de pénétration & Réel & Pourcentage\\
+D, H, K & Parcs ADSL, mobile et FTTH & Réel & Abonnements\\
+N à P & Parcs historiques des trois opérateurs & Réel & Abonnements\\
+I, J & Sous-catégories du parc mobile & Réel & Abonnements\\
+L, M & Liaisons louées et autres offres & Réel & Abonnements\\
+\end{tabrapport}
+
+\illustration{\linewidth}{figures/screenshots/classeur.png}{Rendu navigateur d’un extrait de la feuille Excel originale.}{fig:classeur}
+Le parc est un stock d’abonnements. Plusieurs accès peuvent être associés à une même personne. Le taux de pénétration peut donc dépasser 100\,\%. Les parcs mobile et ADSL sont publiés avec des détails qui recouvrent certaines catégories. Nous utilisons le total de référence pour les parts de marché et représentons les sous-séries avec leur périmètre.
+
+\section{Choix technologiques et justification}
+Apache Spark fournit un moteur commun à la préparation tabulaire, à l’exécution SQL, au flux et à la régression \cite{spark}. Le volume est suffisamment faible pour travailler sur un poste local. Ce cadre convient à l’objectif académique, qui consiste à appliquer et à vérifier la chaîne Spark sur des données observées. Nous avons retenu PySpark pour transformer les dates et unités et pour exécuter les mêmes traitements depuis le notebook et les modules du projet.
+
+Spark SQL traduit les critères métier en vues, regroupements et comparaisons de périodes \cite{sql}. Structured Streaming conserve un journal de traitement et permet de rejouer progressivement des fichiers d’un même schéma \cite{stream}. MLlib assemble les variables et sauvegarde le modèle sous la forme d’un pipeline \cite{ml}. Parquet stocke les résultats en colonnes et maintient les types utiles à leur relecture. Streamlit organise les interactions et délègue les graphiques à Plotly \cite{streamlit}. Le tableau~\ref{tab:versions} distingue les versions constatées lors de la validation locale.
+
+\begin{tabrapport}{Environnement technique validé}{tab:versions}{@{}l l X@{}}
+\textbf{Technologie} & \textbf{Version} & \textbf{Rôle dans le projet}\\ \midrule
+Python & 3.14.4 & Modules, extraction du classeur et orchestration locale.\\
+Java & 17 & Exécution du moteur Spark sous Ubuntu WSL.\\
+Spark et PySpark & 4.0.1 & Préparation, SQL, Structured Streaming et MLlib.\\
+OpenPyXL & 3.1.5 & Lecture structurée du classeur source.\\
+Parquet & via Spark 4.0.1 & Conservation des données préparées et des résultats.\\
+Streamlit & 1.68.0 & Interface, navigation, filtres et actualisation.\\
+Plotly & 6.9.0 & Visualisations interactives dans le navigateur.\\
+\end{tabrapport}
+
+\section{Architecture globale du système}
+La figure~\ref{fig:global} retrace les trois parcours à partir du classeur. La préparation produit une table longue normalisée et une série trimestrielle de la cible. Le parcours historique calcule des agrégats structurés et les écrit en Parquet. Le parcours incrémental dépose les fichiers par période et conserve une sortie dédiée, associée à un checkpoint. Le parcours prédictif utilise la série trimestrielle et persiste le modèle, les prévisions et les métriques.
+
+\schema{global}{Architecture générale de TelecomInsight Morocco.}{fig:global}
+
+Streamlit lit les sorties historiques et la sortie du flux par Spark. Il présente la prévision à partir des résultats déjà produits par MLlib. Cette organisation permet de répéter la préparation ou le test de reprise avec les mêmes artefacts d’entrée et de rendre lisible le chemin suivi par chaque indicateur.
+
+\paragraph{Conclusion partielle.}
+Le périmètre fonctionnel et les échanges entre composants sont établis. Le chapitre suivant décrit les règles de préparation et les vérifications qui rendent les différentes sorties comparables.

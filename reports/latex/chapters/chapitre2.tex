@@ -1,0 +1,111 @@
+\chapter{Collecte, préparation et traitement Big Data}
+Nous avons organisé la préparation de façon à conserver le sens des mesures du classeur. Les contrôles de qualité précèdent les calculs de marché et rendent possible la vérification des observations réinjectées dans le flux.
+
+\section{Collecte et exploration des données}
+Nous partons du fichier Excel distribué par la fiche du portail \cite{anrt}. OpenPyXL lit les valeurs de la feuille en lecture seule. Le script repère la ligne qui contient les codes A à R, sépare les libellés du bloc d’observations et exporte ce bloc en CSV. Cette représentation intermédiaire permet à Spark de charger les colonnes avec un schéma de chaînes explicite et de traiter uniformément les valeurs numériques et les marqueurs d’absence.
+
+Le tableau~\ref{tab:qualite} distingue les dimensions déclarées de la feuille et les dimensions analytiques. L’écart provient notamment du dictionnaire situé au-dessus des observations et des colonnes hors du bloc retenu. La figure~\ref{fig:exploration} reprend la cellule exécutée du notebook qui charge le classeur et affiche les familles d’indicateurs.
+
+\begin{tabrapport}{Profil initial du classeur livré}{tab:qualite}{@{}lX@{}}
+Étendue déclarée & A1:AB103.\\
+En-tête du tableau & Ligne 20, une colonne de période et 18 séries.\\
+Périodes attendues et trouvées & 83 et 83, entre le 31 mars 2006 et le 30 septembre 2026.\\
+Mesures manquantes & 183 sur 1\,494, soit 12{,}25\,\%.\\
+Périodes dupliquées & 0.\\
+Valeurs non numériques inattendues & 0, après reconnaissance des marqueurs d’absence.\\
+\end{tabrapport}
+\illustration{\linewidth}{figures/screenshots/notebook_exploration.png}{Chargement du classeur et identification des séries dans le notebook exécuté.}{fig:exploration}
+
+\section{Nettoyage et transformation avec Spark}
+La figure~\ref{fig:prep} représente le passage du tableau large à une structure longue. Notre équivalent d’une clé analytique est le couple formé de la date de fin de trimestre et du code source. Le dictionnaire associe à chaque code son indicateur, sa catégorie, l’opérateur éventuel et le facteur de conversion. Nous avons retenu les noms contemporains Maroc Telecom, Orange et Inwi pour présenter les séries historiques.
+
+\schema{preparation}{Étapes de préparation des observations.}{fig:prep}
+
+La transformation enlève les espaces, accepte la virgule décimale et convertit les valeurs en réels. Les marqueurs \texttt{NA} et les cellules vides donnent des valeurs nulles. Un résultat numérique inattendu arrête le traitement. Les zéros déclarés restent mesurés. La valeur FTTH est conservée avec un facteur unitaire, car son libellé omet une précision d’unité et l’ordre de grandeur indique un comptage en abonnements. Cette convention figure dans le dictionnaire. Le tableau~\ref{tab:transfo} récapitule ces décisions.
+
+\begin{tabrapport}{Comparaison des données avant et après préparation}{tab:transfo}{@{}lXX@{}}
+\textbf{Propriété} & \textbf{Avant} & \textbf{Après}\\ \midrule
+Structure & 83 lignes et 18 colonnes de mesure & 1\,494 lignes trimestre--indicateur.\\
+Période & Chaîne de la forme T1-2006 & Date, année, trimestre et indice.\\
+Mesures & Valeurs d’origine et marqueurs d’absence & Réels convertis, 183 positions nulles.\\
+Unités & Milliers, ratio et unité FTTH inférée & Abonnements ou pourcentage.\\
+Persistance & Classeur et CSV brut & Table longue et série cible Parquet.\\
+\end{tabrapport}
+
+L’indice \(i=4a+q-1\), où \(a\) désigne l’année et \(q\) le trimestre, permet de comparer exactement deux périodes espacées d’un ou de quatre trimestres. Les dates désignent la fin du trimestre. Le notebook vérifie le profil de la table après conversion, comme le montre la figure~\ref{fig:nettoyage}. Le contrôle de cohérence compare les trois parcs opérateurs au parc officiel sur 74 périodes renseignées. L’écart maximal observé atteint 1\,000 abonnements, compatible avec la précision en milliers. Le rapprochement reste partiel lorsque l’un des opérateurs présente une valeur manquante.
+
+\illustration{\linewidth}{figures/screenshots/notebook_preparation.png}{Profil de qualité et contrôles de la préparation Spark.}{fig:nettoyage}
+
+La figure~\ref{fig:schema-spark} montre le schéma à la relecture du Parquet et six premières lignes. On y distingue notamment une mesure ADSL renseignée, une position nulle et la date de fin de trimestre conservée sous un type de date.
+
+\illustration{\linewidth}{figures/screenshots/schema.png}{Schéma effectif et premières observations de la table préparée.}{fig:schema-spark}
+
+Parquet maintient le schéma et permet à Spark de relire les colonnes nécessaires. La table longue conserve les séries et le contexte de chaque mesure. La table trimestrielle isole la cible du modèle, tandis que 83 fichiers CSV organisent le rejeu. Les trois sorties sont issues de la même préparation, ce qui limite les écarts de définition entre l’analyse, le flux et la prédiction.
+
+\section{Analyse décisionnelle avec Spark SQL}
+Nous avons créé une vue \texttt{internet} sur le Parquet préparé et une vue \texttt{parc\_global} par date. Une agrégation conditionnelle sélectionne le total officiel, la pénétration et les trois principaux parcs technologiques dans chaque trimestre. Les jointures sur l’indice permettent de rattacher les valeurs à \(t-1\) et \(t-4\). Pour le classement, \texttt{dense\_rank} répartit les rangs au sein de chaque trimestre selon le parc opérateur, en conservant un rang nul lorsque la mesure manque \cite{sql}.
+
+En notant \(P_t\) le parc national et \(P_{o,t}\) le parc de l’opérateur \(o\), nous calculons
+\begin{equation}
+ g_{t,h}=100\,\frac{P_t-P_{t-h}}{P_{t-h}},\quad h\in\{1,4\}.
+ \label{eq:croissance}
+\end{equation}
+La part d’un opérateur se rapporte au total officiel du même trimestre.
+\begin{equation}
+ s_{o,t}=100\,\frac{P_{o,t}}{P_t}.
+ \label{eq:part}
+\end{equation}
+Les divisions passent par \texttt{try\_divide} afin de laisser les résultats non calculables à l’état nul. La pénétration est la valeur ANRT ramenée du ratio Excel au pourcentage. Le tableau~\ref{tab:kpi} associe chaque mesure à une lecture décisionnelle.
+
+\begin{tabrapport}{Définition des KPI et lecture décisionnelle}{tab:kpi}{@{}l l X@{}}
+\textbf{KPI} & \textbf{Calcul ou unité} & \textbf{Usage}\\ \midrule
+Parc national & \(P_t\), abonnements & Suivre l’échelle du marché et la dernière valeur connue.\\
+Pénétration & \(100R_t\), \% & Situer le parc par rapport à la population de référence.\\
+Croissance trimestrielle & \(g_{t,1}\), \% & Détecter un changement récent.\\
+Croissance annuelle & \(g_{t,4}\), \% & Comparer le même trimestre de deux années.\\
+Part d’un opérateur & \(s_{o,t}\), \% & Comparer les positions à dénominateur commun.\\
+Parc technologique & Abonnements & Apprécier la trajectoire propre à chaque accès.\\
+\end{tabrapport}
+
+Le notebook conserve la restitution des requêtes, illustrée par la figure~\ref{fig:notebook-sql}. Les cinq sorties portent sur les KPI trimestriels, le bilan annuel, les plus fortes croissances, les opérateurs et les technologies. Le bilan annuel conserve le dernier stock et le parc moyen des trimestres disponibles. Le bilan de 2026 s’arrête ainsi au T3. Cette convention empêche d’interpréter une somme des stocks trimestriels comme un parc annuel.
+
+\illustration{\linewidth}{figures/screenshots/notebook_sql.png}{Exécution des requêtes et lecture des indicateurs dans le notebook.}{fig:notebook-sql}
+
+La figure~\ref{fig:parc} met en évidence une progression de long terme, ponctuée de replis. Le T3~2026 atteint 44{,}306 millions d’abonnements. Le trimestre précédent est dépassé de 5{,}48\,\%, alors que la progression sur un an est de 2{,}07\,\%. Les deux horizons apportent des informations distinctes pour juger l’intensité du mouvement. La pénétration de 118{,}93\,\% au même trimestre s’interprète comme un ratio d’abonnements.
+
+\illustration{\linewidth}{figures/charts/parc.pdf}{Évolution du parc Internet national.}{fig:parc}
+
+Les figures~\ref{fig:operateurs} et~\ref{fig:parts} séparent l’échelle des parcs et la structure de la concurrence. Au dernier trimestre, Inwi compte 18{,}463 millions d’abonnements et représente 41{,}67\,\% du parc. Maroc Telecom atteint 13{,}541 millions et 30{,}56\,\%, puis Orange 12{,}302 millions et 27{,}77\,\%. Sur un an, le parc d’Inwi recule de 0{,}84\,\%, alors que ceux de Maroc Telecom et d’Orange progressent respectivement de 4{,}93\,\% et 3{,}53\,\%. Le premier rang observé coexiste donc avec des trajectoires annuelles distinctes. Les interruptions de courbe indiquent des mesures absentes.
+
+\illustration{\linewidth}{figures/charts/operateurs.pdf}{Parcs des trois opérateurs, en millions d’abonnements.}{fig:operateurs}
+\illustration{\linewidth}{figures/charts/parts.pdf}{Parts de marché rapportées au parc national officiel.}{fig:parts}
+
+La figure~\ref{fig:technos} montre que le mobile représente la principale composante, avec 41{,}286 millions d’abonnements au T3~2026. Le parc FTTH atteint 1\,645\,726 abonnements, contre 1\,303\,000 pour l’ADSL. La comparaison de ces deux accès fixes aide à situer la progression de la fibre dans un marché où l’échelle du mobile domine. Les séries décrivent des stocks agrégés, dont on peut suivre la composition sans identifier les transferts entre abonnements individuels.
+
+\illustration{\linewidth}{figures/charts/technologies.pdf}{Évolution des parcs mobile, ADSL et fibre optique.}{fig:technos}
+
+\section{Traitement en temps réel avec Spark Structured Streaming}
+Le cahier des charges permet une simulation par fichiers \cite{enonce}. Nous avons rejoué les trimestres historiques pour examiner la progression d’une ingestion et son comportement après un redémarrage. Structured Streaming applique les transformations à de petits lots successifs \cite{stream}. Notre configuration limite la lecture à un fichier par micro-lot. Chaque trimestre contient les 18 positions du dictionnaire, y compris les mesures manquantes.
+
+La figure~\ref{fig:flux} montre la chaîne. Le producteur parcourt les fichiers dans l’ordre et évite de republier un fichier déjà présent. Le consommateur utilise \texttt{readStream} avec un schéma explicite, valide les champs de provenance et de période et conserve le nom du fichier. \texttt{writeStream} persiste la sortie Parquet. En mode borné, le consommateur traite les fichiers disponibles puis se termine. Le mode continu laisse entrer un nouveau fichier lors du prochain déclenchement.
+
+\schema{streaming}{Rejeu des fichiers trimestriels et reprise par checkpoint.}{fig:flux}
+Le checkpoint journalise la progression. En reproduisant le test avec le même répertoire et le même checkpoint, nous vérifions que les lignes restent disponibles et qu’en l’absence d’un nouvel envoi aucun lot supplémentaire n’est traité. La trace visible en figure~\ref{fig:logflux} provient du notebook exécuté. Le tableau~\ref{tab:testflux} résume les observations.
+
+\illustration{\linewidth}{figures/screenshots/notebook_streaming.png}{Trace du producteur, des micro-lots et de la reprise dans le notebook.}{fig:logflux}
+
+La figure~\ref{fig:fichiersflux} documente la relecture du scénario utilisé par l’interface. Le journal retrouve les 36 lignes déjà traitées et aucun nouveau lot lors de cette exécution. Le listing confirme les deux fichiers d’entrée, la sortie Parquet et les deux entrées de validation du checkpoint.
+
+\illustration{\linewidth}{figures/screenshots/flux.png}{Journal de reprise Spark et fichiers réellement persistés.}{fig:fichiersflux}
+
+\begin{tabrapport}{Validation du rejeu et de la reprise}{tab:testflux}{@{}lXXl@{}}
+\textbf{Test} & \textbf{Attendu} & \textbf{Observé} & \textbf{Statut}\\ \midrule
+Premier dépôt & Un lot et 18 lignes & Lot 0, T1 2006, 18 lignes & Validé\\
+Deuxième dépôt & Un lot supplémentaire & Lot 1, T2 2006, 36 lignes cumulées & Validé\\
+Qualité & Pas d’invalide ni doublon & 0 invalide, 0 doublon & Validé\\
+Reprise & 36 lignes, aucun nouveau lot & 36 lignes et 2 lots validés & Validé\\
+Actualisation & Nouveau trimestre visible & T2 2006 affiché dans Chrome & Validé\\
+\end{tabrapport}
+
+\paragraph{Conclusion partielle.}
+La préparation et les indicateurs s’appuient sur des observations traçables. Le rejeu a validé l’ingestion de deux trimestres et la conservation de la progression. Nous pouvons désormais utiliser la série nationale pour la prévision et quantifier l’apport du modèle.

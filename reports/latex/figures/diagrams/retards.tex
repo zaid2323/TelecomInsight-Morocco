@@ -1,0 +1,11 @@
+\begin{tikzpicture}[node distance=8mm]
+\node[bloc] (a) {\(t-4\)};
+\node[bloc,right=of a] (b) {\(t-3\)};
+\node[bloc,right=of b] (c) {\(t-2\)};
+\node[bloc,right=of c] (d) {\(t-1\)};
+\node[bloc,right=of d,fill=white] (e) {\(t\) à prévoir};
+\node[bloc,below=of c] (f) {Retards, moyenne et croissance déjà connus};
+\draw[flux] (a)--(b);\draw[flux] (b)--(c);\draw[flux] (c)--(d);\draw[flux] (d)--(e);
+\draw[flux] (a)--(f);\draw[flux] (b)--(f);\draw[flux] (c)--(f);\draw[flux] (d)--(f);
+\draw[flux] (f)--(e);
+\end{tikzpicture}

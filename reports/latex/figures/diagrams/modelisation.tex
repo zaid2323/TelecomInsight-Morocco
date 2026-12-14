@@ -1,0 +1,8 @@
+\begin{tikzpicture}[node distance=5mm]
+\node[bloc] (a) {Parquet\\du parc national};
+\node[bloc,right=of a] (b) {Retards et\\découpage temporel};
+\node[bloc,right=of b] (c) {Assemblage\\du vecteur};
+\node[bloc,right=of c] (d) {Régression\\ridge};
+\node[bloc,right=of d] (e) {Modèle, scores\\et prévisions};
+\draw[flux] (a)--(b);\draw[flux] (b)--(c);\draw[flux] (c)--(d);\draw[flux] (d)--(e);
+\end{tikzpicture}

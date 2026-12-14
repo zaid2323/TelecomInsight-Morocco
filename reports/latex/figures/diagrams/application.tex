@@ -1,0 +1,8 @@
+\begin{tikzpicture}[node distance=7mm]
+\node[bloc] (a) {Parquet historique\\et Parquet du flux};
+\node[bloc,below=of a] (b) {JSON de métriques\\et de prévision};
+\node[bloc,right=of a] (c) {Session Spark\\lecture et filtres};
+\node[bloc,right=of c] (d) {Streamlit\\navigation et cache};
+\node[bloc,right=of d] (e) {Navigateur\\graphiques Plotly};
+\draw[flux] (a)--(c);\draw[flux] (c)--(d);\draw[flux] (b.east) -| (d.south);\draw[flux,<->] (d)--(e);
+\end{tikzpicture}

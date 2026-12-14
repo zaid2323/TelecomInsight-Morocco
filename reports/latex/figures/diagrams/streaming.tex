@@ -1,0 +1,9 @@
+\begin{tikzpicture}[node distance=6mm]
+\node[bloc] (a) {Producteur\\CSV ordonnés};
+\node[bloc,right=of a] (b) {Répertoire\\d’entrée};
+\node[bloc,right=of b] (c) {\texttt{readStream}\\schéma et contrôle};
+\node[bloc,right=of c] (d) {\texttt{writeStream}\\sortie Parquet};
+\node[bloc,below=of d] (e) {Checkpoint\\de la requête};
+\draw[flux] (a)--(b);\draw[flux] (b)--(c);\draw[flux] (c)--(d);
+\draw[flux] (d)--(e);\draw[flux,dashed] (e) -| (c);
+\end{tikzpicture}
